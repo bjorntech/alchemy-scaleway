@@ -4,12 +4,23 @@ All notable changes to `@bjorntech/alchemy-scaleway` are documented here. The pa
 
 ## Unreleased
 
+### Added
+
+- Non-interactive profile configuration: `alchemy profile edit --add Scaleway
+  --method stored --set secretKey=env:SCW_SECRET_KEY ...` (and `--method env`),
+  with field validation before anything is written.
+
 ### Fixed
 
+- Loading a stack's providers for a profile without Scaleway credentials no
+  longer fails with `Could not load auth providers`. Credential resolution now
+  surfaces Alchemy's `MissingProviderConfig` unwrapped, so `alchemy profile
+  edit --add Scaleway` works for a fresh profile.
 - `Scaleway.state()` now provides its own Scaleway API foundation
   (credentials, clients, auth provider, profile and credential stores), so
   `state: Scaleway.state()` works as documented, and it resolves credentials
   on first use instead of while the stack loads.
+
 ## [0.8.1-beta.85] - 2026-11-07
 
 ### Changed
