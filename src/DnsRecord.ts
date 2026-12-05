@@ -15,7 +15,7 @@ import { dnsZoneName } from "./DnsZone.ts";
 import type { FlexibleIp } from "./FlexibleIp.ts";
 import type { Function as ScalewayFunction } from "./Function.ts";
 import type { Instance } from "./Instance.ts";
-import { isNotFound } from "./Errors.ts";
+import { isNotFound, providerCallback } from "./Errors.ts";
 import { credentialsProjectId, omitUndefined, projectInput, resolveRef, storedProjectInput, type ProjectRef } from "./Internal.ts";
 import type { Providers } from "./Providers.ts";
 import type { RegistryNamespace } from "./RegistryNamespace.ts";
@@ -203,7 +203,7 @@ export const DnsRecordProvider = () =>
       return DnsRecord.Provider.of({
         stables: ["dnsZone", "projectId", "name", "type"],
         list: () => Effect.succeed([]),
-        diff: Effect.fnUntraced(function* ({ news, olds, output }) {
+        diff: providerCallback("Scaleway.DnsRecord.diff", Effect.fnUntraced(function* ({ news, olds, output }) {
           if (!isResolved(news) || !output) return undefined;
           const zone = yield* zoneIdentity(news);
           const oldZone = olds && hasZone(olds) ? yield* zoneIdentity(olds, true) : undefined;
@@ -217,7 +217,7 @@ export const DnsRecordProvider = () =>
           ) return { action: "replace" } as const;
           if (!recordsEqual(output.records, desired)) return { action: "update" } as const;
           return undefined;
-        }),
+        })),
         read: Effect.fnUntraced(function* ({ olds, output }) {
           const oldZone = olds && hasZone(olds) ? yield* zoneIdentity(olds, true) : undefined;
           const zone = output?.dnsZone
@@ -243,7 +243,7 @@ export const DnsRecordProvider = () =>
           if (output) return attrs;
           return wantsTakeover(olds) ? attrs : Unowned(attrs);
         }),
-        reconcile: Effect.fnUntraced(function* ({ news, olds, output, session }) {
+        reconcile: providerCallback("Scaleway.DnsRecord.reconcile", Effect.fnUntraced(function* ({ news, olds, output, session }) {
           const desiredZone = yield* zoneIdentity(news);
           const oldZone = olds && hasZone(olds) ? yield* zoneIdentity(olds, true) : undefined;
           const previousProjectId = output?.projectId ?? oldZone?.projectId;
@@ -280,7 +280,7 @@ export const DnsRecordProvider = () =>
             records: current,
             ownership,
           } satisfies DnsRecord["Attributes"];
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ olds, output, session }) {
           if (output.ownership === "taken-over" && olds?.deleteTakenOver !== true) {
             yield* session.note(`Retained taken-over Scaleway DNS ${output.type} ${output.name || "@"} in ${output.dnsZone}`);

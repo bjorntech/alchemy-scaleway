@@ -14,6 +14,7 @@ Resources are designed around useful deployment workflows rather than raw Scalew
 
 | `@bjorntech/alchemy-scaleway` | `alchemy` (peer) | `effect` (peer)                 | Notes                                                                                                                                                                            |
 | ----------------------------- | ---------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0.8.2-beta.88`               | `2.0.0-beta.88`  | `~4.2.0`                        | Updates the provider to Alchemy beta.88 and the published Effect 4.2.0 line, including synchronized Effect platform packages.                                                                 |
 | `0.8.1-beta.85`               | `2.0.0-beta.85`  | `^4.1.0`                        | Updates the provider to Alchemy beta.85 and the published Effect 4.1.2 line, including synchronized Effect platform packages and the shared Scaleway DNS adapter.                |
 | `0.8.0-beta.80`               | `2.0.0-beta.80`  | `^4.0.0`                        | Updates the provider to Alchemy beta.80 and the published Effect 4.0.0 line, including synchronized Effect platform packages and the beta.80 profile/auth workflow.              |
 | `0.7.18-beta.72`              | `2.0.0-beta.72`  | `>=4.0.0-beta.100 \|\| >=4.0.0` | Fixes `ContainerImageMirror({ allPlatforms: false })` digest selection for multi-arch sources by defaulting to `linux/amd64`, so repeat plans go noop after a successful mirror. |
@@ -57,14 +58,14 @@ Resources are designed around useful deployment workflows rather than raw Scalew
 ## Install
 
 ```sh
-bun add alchemy@2.0.0-beta.85 effect@4.1.2 @effect/platform-bun@4.1.2 @effect/platform-node@4.1.2 @effect/platform-node-shared@4.1.2 @bjorntech/alchemy-scaleway
+bun add alchemy@2.0.0-beta.88 effect@4.2.0 @effect/platform-bun@4.2.0 @effect/platform-node@4.2.0 @effect/platform-node-shared@4.2.0 @bjorntech/alchemy-scaleway
 ```
 
-### Beta.85 migration
+### Beta.88 migration
 
-Beta.85 requires published Effect `4.1.2` and synchronized
+Beta.88 requires published Effect `4.2.0` and synchronized
 `@effect/platform-bun`, `@effect/platform-node`, and
-`@effect/platform-node-shared` `4.1.2` packages. The package keeps the
+`@effect/platform-node-shared` `4.2.0` packages. The package keeps the
 beta.80 profile/auth and nested Effect service conventions described below.
 
 The beta.80 migration replaces the older login flow with named profiles. For an existing
@@ -370,7 +371,7 @@ This public-IP guard is a behavioral breaking change only for clean-state caller
 
 ### Shared DNS adapter
 
-Alchemy beta.85 platform resources accept a serializable DNS configuration. The
+Alchemy beta.88 platform resources accept a serializable DNS configuration. The
 Scaleway adapter is constructed as `Scaleway.DNS.Adapter({ zone?, project? })`.
 It publishes hostname aliases as CNAME records and address targets as A and/or
 AAAA records. It also supports bindable alias sets and explicit shared record

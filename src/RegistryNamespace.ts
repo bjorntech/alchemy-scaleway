@@ -1,10 +1,11 @@
 import { Resource } from "alchemy";
+import type { ProviderError } from "alchemy/Provider";
 import * as Provider from "alchemy/Provider";
 import { isResolved } from "alchemy/Diff";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import { makeScalewayClients, type ScalewayRegistryNamespaceRecord } from "./Clients.ts";
-import { isNotFound } from "./Errors.ts";
+import { isNotFound, providerCallback } from "./Errors.ts";
 import { omitUndefined, physicalName, projectId, projectInput, withManagedProjectDefault, type ProjectRef } from "./Internal.ts";
 import type { Providers } from "./Providers.ts";
 
@@ -65,7 +66,7 @@ export const RegistryNamespaceProvider = () =>
       const waitForReady = (
         registryNamespaceId: string,
         session: { note(message: string): Effect.Effect<void> },
-      ): Effect.Effect<RegistryNamespace["Attributes"], unknown> =>
+      ): Effect.Effect<RegistryNamespace["Attributes"], ProviderError> =>
         Effect.gen(function* () {
           while (true) {
             const record = yield* clients.registry.getNamespace(registryNamespaceId);
@@ -103,7 +104,7 @@ export const RegistryNamespaceProvider = () =>
             Effect.catchIf(isNotFound, () => Effect.succeed(undefined)),
           );
         }),
-        reconcile: Effect.fnUntraced(function* ({ id, news, output, session }) {
+        reconcile: providerCallback("Scaleway.RegistryNamespace.reconcile", Effect.fnUntraced(function* ({ id, news, output, session }) {
           const name = yield* nameOf(id, news.name);
           if (output?.registryNamespaceId) {
             const updated = yield* clients.registry.updateNamespace(output.registryNamespaceId, {
@@ -127,7 +128,7 @@ export const RegistryNamespaceProvider = () =>
           return created.status?.toLowerCase() === "ready"
             ? toAttributes(created)
             : yield* waitForReady(created.id, session);
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* clients.registry
             .deleteNamespace(output.registryNamespaceId)

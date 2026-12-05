@@ -17,6 +17,7 @@ import type {
   ContainerImageRegistryAuth,
   ContainerImageRegistryRef,
 } from "./ContainerImage.ts";
+import { providerCallback } from "./Errors.ts";
 import type { Providers } from "./Providers.ts";
 
 export interface ContainerImageMirrorProps {
@@ -195,7 +196,7 @@ export const ContainerImageMirrorProvider = () =>
       return ContainerImageMirror.Provider.of({
         stables: ["ref", "stableRef", "registry", "repository", "tag", "source", "digest"],
         list: () => Effect.succeed([]),
-        diff: Effect.fnUntraced(function* ({ id, news, output }) {
+        diff: providerCallback("Scaleway.ContainerImageMirror.diff", Effect.fnUntraced(function* ({ id, news, output }) {
           if (!isResolved(news) || !output) return undefined;
           const { registry, repository, requestedTag } = yield* resolved(id, news);
           const digest = yield* withMirrorTimeout(news, desiredDigest(news));
@@ -215,11 +216,11 @@ export const ContainerImageMirrorProvider = () =>
             return { action: "update", stables } as const;
           }
           return { action: "noop" } as const;
-        }),
+        })),
         read: Effect.fnUntraced(function* ({ output }) {
           return output;
         }),
-        reconcile: Effect.fnUntraced(function* ({ id, news, session }) {
+        reconcile: providerCallback("Scaleway.ContainerImageMirror.reconcile", Effect.fnUntraced(function* ({ id, news, session }) {
           const { registry, repository, requestedTag } = yield* resolved(id, news);
           const key = cacheKey(id, news);
           const cachedDigest = digestCache.get(key);
@@ -246,7 +247,7 @@ export const ContainerImageMirrorProvider = () =>
           yield* session.note(`Mirrored ${news.source} (${result.platforms} image manifest(s)) to ${ref}`);
 
           return { ref, stableRef, registry, repository, tag, source: news.source, digest: result.digest };
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* session.note(`Retained mirrored container image ${output.ref}`);
         }),

@@ -1,4 +1,5 @@
 import { Resource } from "alchemy";
+import type { ProviderError } from "alchemy/Provider";
 import { Unowned } from "alchemy/AdoptPolicy";
 import { isResolved } from "alchemy/Diff";
 import type { Input } from "alchemy/Input";
@@ -24,7 +25,7 @@ import {
   type ScalewayDnsRecord,
   type ScalewayDnsZoneRecord,
 } from "./Clients.ts";
-import { isNotFound } from "./Errors.ts";
+import { isNotFound, providerCallback } from "./Errors.ts";
 import { projectInput, resolveRef, storedProjectInput, type ProjectRef } from "./Internal.ts";
 import type { Providers } from "./Providers.ts";
 
@@ -100,7 +101,7 @@ export type DnsRecordListResource = ResourceLike<
 
 export const DnsRecordList = Resource<DnsRecordListResource>("Scaleway.DnsRecordList");
 
-const resolveInput = <A>(value: Input<A>): Effect.Effect<A, unknown> =>
+const resolveInput = <A>(value: Input<A>): Effect.Effect<A, ProviderError> =>
   Output.isOutput(value)
     ? Effect.gen(function* () {
         const output = value as Output.Output<A, never>;
@@ -164,7 +165,7 @@ const namesFromBindings = (
 const targetRecords = (
   name: string,
   target: DnsAliasTarget,
-): Effect.Effect<AdapterRecord[], unknown> =>
+): Effect.Effect<AdapterRecord[], ProviderError> =>
   Effect.gen(function* () {
     if ("route53Alias" in target && target.route53Alias !== undefined)
       return yield* Effect.fail(
@@ -181,7 +182,7 @@ const targetRecords = (
 const resolveDesired = (
   props: DnsRecordListProps,
   names: string[],
-): Effect.Effect<AdapterRecord[], unknown> =>
+): Effect.Effect<AdapterRecord[], ProviderError> =>
   Effect.gen(function* () {
     if (props.records !== undefined) return yield* resolveInput(props.records);
     if (props.target === undefined) {
@@ -355,7 +356,7 @@ export const DnsRecordListProvider = () =>
             ? undefined
             : { ...output, groups: present, records: present.flatMap((group) => group.records) };
         }),
-        reconcile: Effect.fnUntraced(function* ({ news, output, bindings, session }) {
+        reconcile: providerCallback("Scaleway.DnsRecordList.reconcile", Effect.fnUntraced(function* ({ news, output, bindings, session }) {
           const project = yield* resolveProject(news);
           if (
             output !== undefined &&
@@ -421,7 +422,7 @@ export const DnsRecordListProvider = () =>
             records: persisted.flatMap((group) => group.records),
             names: [...new Set(names)],
           } satisfies DnsRecordListAttributes;
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           for (const group of output.groups)
             if (group.ownership === "created" && !group.retain) yield* deleteGroup(group);

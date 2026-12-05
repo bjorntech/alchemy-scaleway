@@ -3,7 +3,7 @@ import { isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import * as Effect from "effect/Effect";
 import { makeScalewayClients, type ScalewayDnsZoneRecord } from "./Clients.ts";
-import { isNotFound } from "./Errors.ts";
+import { isNotFound, providerCallback } from "./Errors.ts";
 import { credentialsProjectId, omitUndefined, projectInput, storedProjectInput, type ProjectRef } from "./Internal.ts";
 import type { Providers } from "./Providers.ts";
 
@@ -113,15 +113,15 @@ export const DnsZoneProvider = () =>
           if (output.dnsZone !== desiredName) return { action: "replace" } as const;
           return undefined;
         }),
-        read: Effect.fnUntraced(function* ({ olds, output }) {
+        read: providerCallback("Scaleway.DnsZone.read", Effect.fnUntraced(function* ({ olds, output }) {
           const dnsZone = output?.dnsZone ?? (olds ? dnsZoneName(olds.domain, olds.subdomain) : undefined);
           if (!dnsZone) return undefined;
           const oldProjectId = olds ? yield* credentialsProjectId(storedProjectInput(olds)) : undefined;
           const found = yield* findZone(dnsZone, output?.projectId ?? oldProjectId);
           if (!found) return undefined;
           return toAttributes(found, managedIfSameProject(found, output?.managed, output?.projectId ?? oldProjectId));
-        }),
-        reconcile: Effect.fnUntraced(function* ({ news, output, session }) {
+        })),
+        reconcile: providerCallback("Scaleway.DnsZone.reconcile", Effect.fnUntraced(function* ({ news, output, session }) {
           const dnsZone = dnsZoneName(news.domain, news.subdomain);
           const desiredProjectId = yield* credentialsProjectId(projectInput(news));
           const existing = output?.dnsZone ? yield* findZone(output.dnsZone, output.projectId ?? desiredProjectId) : yield* findZone(dnsZone, desiredProjectId);
@@ -145,7 +145,7 @@ export const DnsZoneProvider = () =>
           const createdManaged = created.project_id === desiredProjectId;
           yield* session.note(`${createdManaged ? "Created" : "Using"} Scaleway DNS zone ${dnsZone}`);
           return toAttributes(created, createdManaged);
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           if (output.managed !== true) {
             yield* session.note(`Retained referenced Scaleway DNS zone ${output.dnsZone}`);

@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import { createHash } from "node:crypto";
 import { makeScalewayClients, type ScalewayClientsShape, type ScalewayInstanceRecord, type ScalewayInstanceVolumeRecord } from "./Clients.ts";
-import { isNotFound } from "./Errors.ts";
+import { isNotFound, providerCallback } from "./Errors.ts";
 import { omitUndefined, physicalName, projectId, projectInput, resolveRef, withManagedProjectDefault, type ProjectRef } from "./Internal.ts";
 import type { FlexibleIp } from "./FlexibleIp.ts";
 import type { Providers } from "./Providers.ts";
@@ -318,7 +318,7 @@ export const InstanceProvider = () =>
             Effect.catchIf(isNotFound, () => Effect.succeed(undefined)),
           );
         }),
-        reconcile: Effect.fnUntraced(function* ({ id, instanceId, news, output, session }) {
+        reconcile: providerCallback("Scaleway.Instance.reconcile", Effect.fnUntraced(function* ({ id, instanceId, news, output, session }) {
           const zone = zoneOf(clients.region, news.zone);
           const name = yield* nameOf(id, news.name);
           const publicIps = news.publicIps === undefined ? undefined : yield* publicIpIdsOf(news.publicIps);
@@ -406,7 +406,7 @@ export const InstanceProvider = () =>
           }
           yield* session.note(`${existingServerId ? "Updated" : "Created"} Scaleway instance ${record.id}`);
           return toAttributes(record, news.volumes, news.image, initHash);
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           const zone = zoneOf(clients.region, output.zone);
           const current = yield* clients.instance.getInstance({ zone, serverId: output.serverId }).pipe(Effect.catchIf(isNotFound, () => Effect.succeed(undefined)));

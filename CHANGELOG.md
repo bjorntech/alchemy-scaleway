@@ -4,6 +4,14 @@ All notable changes to `@bjorntech/alchemy-scaleway` are documented here. The pa
 
 ## Unreleased
 
+## [0.8.2-beta.88] - 2026-12-05
+
+### Changed
+
+- Updated the compatibility target to Alchemy `2.0.0-beta.88`, Effect `4.2.0`,
+  synchronized `@effect/platform-*` packages, and the `~4.2.0` Effect peer
+  range.
+
 ### Added
 
 - Non-interactive profile configuration: `alchemy profile edit --add Scaleway
@@ -30,6 +38,11 @@ All notable changes to `@bjorntech/alchemy-scaleway` are documented here. The pa
 - `InstanceKnownHosts` imports `ssh2` through its default export so the
   package loads under Node's ESM loader, which cannot name `utils` or `Client`
   from the CommonJS module.
+
+Existing Alchemy state remains compatible with this release. The compiled
+`dist/` files are included in published packages; consumers using Node or
+strict TypeScript settings should use the package normally, while Bun keeps
+using the raw-source export.
 
 ## [0.8.1-beta.85] - 2026-11-07
 

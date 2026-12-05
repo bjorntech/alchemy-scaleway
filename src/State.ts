@@ -2,6 +2,7 @@ import { decodeFqn, encodeFqn } from "alchemy/FQN";
 import { STATE_STORE_VERSION } from "alchemy/State/HttpStateApi";
 import { State, StateStoreError, type PersistedState, type StateService } from "alchemy/State/State";
 import { encodeState, reviveState } from "alchemy/State/StateEncoding";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { ScalewayError } from "./Errors.ts";
@@ -33,6 +34,7 @@ export const state = (props: ObjectStorageStateProps = {}) =>
     Layer.provide(ScalewayAuth),
     Layer.provide(ProfileStoreLive),
     Layer.provide(CredentialsStoreLive),
+    Layer.provide(SecureRandom.layerWebCrypto),
     Layer.orDie,
   );
 

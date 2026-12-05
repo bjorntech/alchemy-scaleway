@@ -8,6 +8,7 @@ import { lstat, readdir, readFile, readlink } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 import { ScalewayCredentials } from "./Credentials.ts";
+import { providerCallback } from "./Errors.ts";
 import { physicalName, resolveRef } from "./Internal.ts";
 import type { Providers } from "./Providers.ts";
 import type { RegistryNamespace } from "./RegistryNamespace.ts";
@@ -381,7 +382,7 @@ export const ContainerImageProvider = () =>
       return ContainerImage.Provider.of({
         stables: ["ref", "stableRef", "registry", "repository", "tag", "digest"],
         list: () => Effect.succeed([]),
-        diff: Effect.fnUntraced(function* ({ id, news, output }) {
+        diff: providerCallback("Scaleway.ContainerImage.diff", Effect.fnUntraced(function* ({ id, news, output }) {
           if (!isResolved(news) || !output) return undefined;
           const registry = yield* registryPrefix(news.registry);
           const repository = yield* repositoryName(id, news.repository);
@@ -396,11 +397,11 @@ export const ContainerImageProvider = () =>
             } as const;
           }
           return { action: "noop" } as const;
-        }),
+        })),
         read: Effect.fnUntraced(function* ({ output }) {
           return output;
         }),
-        reconcile: Effect.fnUntraced(function* ({ id, news, session }) {
+        reconcile: providerCallback("Scaleway.ContainerImage.reconcile", Effect.fnUntraced(function* ({ id, news, session }) {
           const cwd = news.cwd ?? process.cwd();
           const registry = yield* registryPrefix(news.registry);
           const repository = yield* repositoryName(id, news.repository);
@@ -443,7 +444,7 @@ export const ContainerImageProvider = () =>
           yield* runDockerPushQueued(registryHost(registry), { command: "docker", args: ["push", stableRef], cwd });
 
           return { ref, stableRef, registry, repository, tag, digest };
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* session.note(`Retained Scaleway container image ${output.ref}`);
         }),

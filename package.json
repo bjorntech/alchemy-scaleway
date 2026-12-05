@@ -1,6 +1,6 @@
 {
   "name": "@bjorntech/alchemy-scaleway",
-  "version": "0.8.1-beta.85",
+  "version": "0.8.2-beta.88",
   "description": "Scaleway providers for Alchemy v2",
   "keywords": [
     "alchemy",
@@ -61,20 +61,20 @@
     "ssh2": "^1.17.0"
   },
   "devDependencies": {
-    "@alchemy.run/test": "2.0.0-beta.85",
-    "@effect/platform-bun": "4.1.2",
-    "@effect/platform-node": "4.1.2",
-    "@effect/platform-node-shared": "4.1.2",
+    "@alchemy.run/test": "2.0.0-beta.88",
+    "@effect/platform-bun": "4.2.0",
+    "@effect/platform-node": "4.2.0",
+    "@effect/platform-node-shared": "4.2.0",
     "@types/bun": "1.4.1",
     "@types/ssh2": "^1.15.6",
-    "alchemy": "2.0.0-beta.85",
-    "effect": "4.1.2",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.0",
     "oxfmt": "0.66.0",
     "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "alchemy": "2.0.0-beta.85",
-    "effect": "^4.1.0"
+    "alchemy": "2.0.0-beta.88",
+    "effect": "~4.2.0"
   },
   "packageManager": "bun@1.4.2"
 }

@@ -1,4 +1,5 @@
 import { Resource } from "alchemy";
+import type { ProviderError } from "alchemy/Provider";
 import * as Provider from "alchemy/Provider";
 import { isResolved } from "alchemy/Diff";
 import * as Effect from "effect/Effect";
@@ -7,7 +8,7 @@ import {
   type ScalewayCreateTriggerInput,
   type ScalewayTriggerRecord,
 } from "./Clients.ts";
-import { isNotFound } from "./Errors.ts";
+import { isNotFound, providerCallback } from "./Errors.ts";
 import { omitUndefined, physicalName, resolveRef } from "./Internal.ts";
 import type { Container } from "./Container.ts";
 import type { Providers } from "./Providers.ts";
@@ -200,7 +201,7 @@ export const TriggerProvider = () =>
       const waitForReady = (
         triggerIdValue: string,
         session: { note(message: string): Effect.Effect<void> },
-      ): Effect.Effect<Trigger["Attributes"], unknown> =>
+      ): Effect.Effect<Trigger["Attributes"], ProviderError> =>
         Effect.gen(function* () {
           while (true) {
             const record = yield* clients.containers.getTrigger(triggerIdValue);
@@ -245,7 +246,7 @@ export const TriggerProvider = () =>
             Effect.catchIf(isNotFound, () => Effect.succeed(undefined)),
           );
         }),
-        reconcile: Effect.fnUntraced(function* ({ id, news, output, session }) {
+        reconcile: providerCallback("Scaleway.Trigger.reconcile", Effect.fnUntraced(function* ({ id, news, output, session }) {
           const name = yield* nameOf(id, news.name);
           const common = omitUndefined({ name, description: news.description });
           if (output?.triggerId) {
@@ -268,7 +269,7 @@ export const TriggerProvider = () =>
           });
           yield* session.note(`Created Scaleway trigger ${created.id}`);
           return yield* waitForReady(created.id, session);
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* clients.containers
             .deleteTrigger(output.triggerId)
