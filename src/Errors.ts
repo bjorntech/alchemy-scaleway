@@ -1,4 +1,6 @@
 import * as Schema from "effect/Schema";
+import * as Effect from "effect/Effect";
+import type { ProviderError } from "alchemy/Provider";
 
 export class ScalewayError extends Schema.TaggedError<ScalewayError>()("ScalewayError", {
   message: Schema.String,
@@ -33,6 +35,37 @@ export function scalewayError(input: {
     cause: input.cause,
   });
 }
+
+/**
+ * Provider lifecycle effects must fail with a tagged error. Preserve errors
+ * that already satisfy that contract (including custom provider errors), and
+ * normalize only untagged causes.
+ */
+export function normalizeProviderError(cause: unknown, operation: string): ProviderError {
+  if (isProviderError(cause)) return cause;
+  const message = errorMessage(cause);
+  return new ScalewayError({
+    message,
+    operation,
+    cause,
+    statusCode: statusOf(cause),
+    code: codeOf(cause),
+    retryable: retryableStatus(statusOf(cause)),
+  });
+}
+
+export function providerCallback<Args extends Array<unknown>, A, E, R>(
+  operation: string,
+  callback: (...args: Args) => Effect.Effect<A, E, R>,
+): (...args: Args) => Effect.Effect<A, ProviderError, R> {
+  return (...args) => callback(...args).pipe(Effect.mapError((cause) => normalizeProviderError(cause, operation)));
+}
+
+const isProviderError = (cause: unknown): cause is ProviderError =>
+  typeof cause === "object" &&
+  cause !== null &&
+  "_tag" in cause &&
+  typeof cause._tag === "string";
 
 export function isNotFound(error: unknown): boolean {
   return statusOf(error) === 404;

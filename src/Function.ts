@@ -12,7 +12,7 @@ import { realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { makeScalewayClients, type ScalewayFunctionRecord } from "./Clients.ts";
 import type { ScalewayFunctionCronRecord, ScalewayFunctionDomainRecord } from "./Clients.ts";
-import { isNotFound, ScalewayError, scalewayError } from "./Errors.ts";
+import { isNotFound, providerCallback, ScalewayError, scalewayError } from "./Errors.ts";
 import { omitUndefined, physicalName, recordEquals, resolveRef } from "./Internal.ts";
 import type { FunctionCron as FunctionCronResource } from "./FunctionCron.ts";
 import type { FunctionDomain as FunctionDomainResource } from "./FunctionDomain.ts";
@@ -500,14 +500,14 @@ export const FunctionProvider = () =>
       return Function.Provider.of({
         stables: ["functionId", "namespaceId", "region", "url", "domainName"],
         list: () => Effect.succeed([]),
-        diff: Effect.fnUntraced(function* ({ id, news, olds, output }) {
+        diff: providerCallback("Scaleway.Function.diff", Effect.fnUntraced(function* ({ id, news, olds, output }) {
           if (!isResolved(news) || !output) return undefined;
           if ((yield* namespaceId(news.namespace)) !== output.namespaceId) return { action: "replace" } as const;
           const name = yield* nameOf(id, news.name);
           const resolvedPrivateNetworkId = yield* privateNetworkId(news.privateNetwork);
           if (output.name !== name || output.privateNetworkId !== resolvedPrivateNetworkId || !metadataEqual(olds, news) || !companionPropsEqual(olds, news) || !companionsPresent(output, news) || output.sourceHash !== (yield* sourceHash(news.source))) return { action: "update" } as const;
           return { action: "noop" } as const;
-        }),
+        })),
         read: Effect.fnUntraced(function* ({ output }) {
           if (!output?.functionId) return undefined;
           const func = yield* clients.functions.getFunction(output.functionId).pipe(
@@ -523,7 +523,7 @@ export const FunctionProvider = () =>
             cronTriggers: cronTriggers.length > 0 ? cronTriggers : undefined,
           }) as Function["Attributes"];
         }),
-        reconcile: Effect.fnUntraced(function* ({ id, news, olds, output, session }) {
+        reconcile: providerCallback("Scaleway.Function.reconcile", Effect.fnUntraced(function* ({ id, news, olds, output, session }) {
           const hash = yield* sourceHash(news.source);
           if (output?.functionId) {
             yield* clients.functions.updateFunction(output.functionId, yield* inputFor(id, news, true, olds));
@@ -545,7 +545,7 @@ export const FunctionProvider = () =>
           const archive = yield* sourceArchive(news.source);
           const ready = yield* deploySource(created.id, archive, session);
           return yield* provisionCompanions(ready, news, session);
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* Effect.all(
             (output.cronTriggers ?? []).map((cron) => clients.functions.deleteCron(cron.cronId).pipe(Effect.catchIf(isNotFound, () => Effect.void))),

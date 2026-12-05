@@ -1,4 +1,5 @@
 import { Resource } from "alchemy";
+import type { ProviderError } from "alchemy/Provider";
 import { Unowned } from "alchemy/AdoptPolicy";
 import * as Provider from "alchemy/Provider";
 import { isResolved } from "alchemy/Diff";
@@ -6,7 +7,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import { makeScalewayClients, type ScalewayRdbInstanceRecord } from "./Clients.ts";
-import { isNotFound, ScalewayError } from "./Errors.ts";
+import { isNotFound, providerCallback, ScalewayError } from "./Errors.ts";
 import { omitUndefined, physicalName, projectId, projectInput, withManagedProjectDefault, type ProjectRef } from "./Internal.ts";
 import type { Providers } from "./Providers.ts";
 
@@ -140,7 +141,7 @@ export const DatabaseInstanceProvider = () =>
           _alchemyLogicalId: alchemyLogicalId(record.tags),
         }) as DatabaseInstance["Attributes"];
 
-      const waitForReady = (databaseInstanceId: string, session: { note(message: string): Effect.Effect<void> }): Effect.Effect<DatabaseInstance["Attributes"], unknown> =>
+      const waitForReady = (databaseInstanceId: string, session: { note(message: string): Effect.Effect<void> }): Effect.Effect<DatabaseInstance["Attributes"], ProviderError> =>
         Effect.gen(function* () {
           while (true) {
             const record = yield* clients.rdb.getInstance({ region: clients.region, instanceId: databaseInstanceId });
@@ -241,7 +242,7 @@ export const DatabaseInstanceProvider = () =>
           const attrs = toAttributes(found);
           return hasAlchemyTag(id, found.tags) ? attrs : Unowned(attrs);
         }),
-        reconcile: Effect.fnUntraced(function* ({ id, news, output, session }) {
+        reconcile: providerCallback("Scaleway.DatabaseInstance.reconcile", Effect.fnUntraced(function* ({ id, news, output, session }) {
           const name = yield* nameOf(id, news.name);
           const resolvedProjectId = yield* projectId(projectInput(news), output?.projectId);
           if (output?.databaseInstanceId) {
@@ -307,7 +308,7 @@ export const DatabaseInstanceProvider = () =>
           yield* session.note(`Created Scaleway database instance ${created.id}`);
           if (!current) return ready;
           return current.status?.toLowerCase() === "ready" ? toAttributes(current) : yield* waitForReady(created.id, session);
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* deleteWhenAccepted(output.region, output.databaseInstanceId, session);
           yield* waitForDeleted(output, session);

@@ -4844,7 +4844,7 @@ describe("DnsRecord", () => {
       } as any);
 
       yield* Effect.flip(create).pipe(
-        Effect.map((error) => expect(String((error as Error).message)).toContain("set takeoverExisting: true")),
+        Effect.map((error) => expect(String(error.message)).toContain("set takeoverExisting: true")),
       );
     }),
   );

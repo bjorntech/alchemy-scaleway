@@ -1,4 +1,5 @@
 import { Resource } from "alchemy";
+import type { ProviderError } from "alchemy/Provider";
 import * as Provider from "alchemy/Provider";
 import { isResolved } from "alchemy/Diff";
 import * as Data from "effect/Data";
@@ -10,7 +11,7 @@ import {
   type ScalewayDomainRecord,
   type ScalewayTriggerRecord,
 } from "./Clients.ts";
-import { isNotFound, ScalewayError } from "./Errors.ts";
+import { isNotFound, providerCallback, ScalewayError } from "./Errors.ts";
 import {
   namespaceId,
   omitUndefined,
@@ -362,7 +363,7 @@ export const ContainerProvider = () =>
       const waitForReady = (
         containerIdValue: string,
         session: { note(message: string): Effect.Effect<void> },
-      ): Effect.Effect<Container["Attributes"], unknown> =>
+      ): Effect.Effect<Container["Attributes"], ProviderError> =>
         Effect.gen(function* () {
           const startedAt = yield* Effect.sync(() => Date.now());
           while (true) {
@@ -550,7 +551,7 @@ export const ContainerProvider = () =>
       return Container.Provider.of({
         stables: ["containerId", "namespaceId", "region", "projectId", "url", "publicEndpoint"],
         list: () => Effect.succeed([]),
-        diff: Effect.fnUntraced(function* ({ id, news, olds, output }) {
+        diff: providerCallback("Scaleway.Container.diff", Effect.fnUntraced(function* ({ id, news, olds, output }) {
           if (!isResolved(news) || !output) return undefined;
           const resolvedNamespaceId = yield* namespaceId(news.namespace);
           if (resolvedNamespaceId !== output.namespaceId) return { action: "replace" } as const;
@@ -568,7 +569,7 @@ export const ContainerProvider = () =>
           )
             return { action: "update" } as const;
           return undefined;
-        }),
+        })),
         read: Effect.fnUntraced(function* ({ output }) {
           if (!output?.containerId) return undefined;
           const container = yield* clients.containers.getContainer(output.containerId).pipe(
@@ -603,7 +604,7 @@ export const ContainerProvider = () =>
             cronTriggers: cronTriggers.length > 0 ? cronTriggers : undefined,
           }) as Container["Attributes"];
         }),
-        reconcile: Effect.fnUntraced(function* ({ id, news, olds, output, session }) {
+        reconcile: providerCallback("Scaleway.Container.reconcile", Effect.fnUntraced(function* ({ id, news, olds, output, session }) {
           // In v1, Create/Update automatically deploy the container; no separate deploy call.
           if (output?.containerId) {
             const ready = yield* Effect.gen(function* () {
@@ -649,7 +650,7 @@ export const ContainerProvider = () =>
           yield* session.note(`Created Scaleway container ${created.id}`);
           const ready = yield* waitForReady(created.id, session);
           return yield* provisionCompanions({ ...ready, imageDigest: news.imageDigest }, undefined, news, session);
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* Effect.all(
             (output.cronTriggers ?? []).map((trigger) =>

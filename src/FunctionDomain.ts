@@ -3,7 +3,7 @@ import { isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import * as Effect from "effect/Effect";
 import { makeScalewayClients, type ScalewayFunctionDomainRecord } from "./Clients.ts";
-import { isNotFound, ScalewayError } from "./Errors.ts";
+import { isNotFound, providerCallback, ScalewayError } from "./Errors.ts";
 import { omitUndefined, parentReadiness, resolveRef } from "./Internal.ts";
 import type { Function as ScalewayFunction } from "./Function.ts";
 import type { Providers } from "./Providers.ts";
@@ -99,7 +99,7 @@ export const FunctionDomainProvider = () =>
             Effect.catchIf(isNotFound, () => Effect.succeed(undefined)),
           );
         }),
-        reconcile: Effect.fnUntraced(function* ({ news, output, session }) {
+        reconcile: providerCallback("Scaleway.FunctionDomain.reconcile", Effect.fnUntraced(function* ({ news, output, session }) {
           if (output?.domainId) return output;
           const resolvedFunctionId = yield* functionId(news.function);
           const created = clients.functions.createDomain({
@@ -115,7 +115,7 @@ export const FunctionDomainProvider = () =>
             Effect.catchIf(isResourceAlreadyExists, () => recoverExisting(news.hostname, resolvedFunctionId)),
             Effect.flatMap((attributes) => attributes ? Effect.succeed(attributes) : Effect.fail(new Error(`Scaleway function domain ${news.hostname} already exists but could not be recovered`))),
           );
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* clients.functions
             .deleteDomain(output.domainId)

@@ -1,10 +1,11 @@
 import { Resolver } from "node:dns/promises";
 import { Resource } from "alchemy";
+import type { ProviderError } from "alchemy/Provider";
 import * as Provider from "alchemy/Provider";
 import { isResolved } from "alchemy/Diff";
 import * as Effect from "effect/Effect";
 import { makeScalewayClients, type ScalewayDomainRecord } from "./Clients.ts";
-import { isNotFound, ScalewayError } from "./Errors.ts";
+import { isNotFound, normalizeProviderError, providerCallback, ScalewayError } from "./Errors.ts";
 import { omitUndefined, parentReadiness, resolveRef } from "./Internal.ts";
 import type { Container } from "./Container.ts";
 import type { Providers } from "./Providers.ts";
@@ -212,7 +213,7 @@ export const DomainProvider = () =>
       const waitForReady = (
         domainIdValue: string,
         session: { note(message: string): Effect.Effect<void> },
-      ): Effect.Effect<Domain["Attributes"], unknown> =>
+      ): Effect.Effect<Domain["Attributes"], ProviderError> =>
         Effect.gen(function* () {
           while (true) {
             const record = yield* clients.containers.getDomain(domainIdValue);
@@ -220,8 +221,9 @@ export const DomainProvider = () =>
             if (!status || status === "ready") return toAttributes(record);
             if (status === "error")
               return yield* Effect.fail(
-                new Error(
-                  record.error_message ?? `Scaleway domain ${domainIdValue} entered error state`,
+                normalizeProviderError(
+                  new Error(record.error_message ?? `Scaleway domain ${domainIdValue} entered error state`),
+                  "Scaleway.Domain.waitForReady",
                 ),
               );
             yield* session.note(`waiting domain ready status=${record.status ?? "unknown"}`);
@@ -265,7 +267,7 @@ export const DomainProvider = () =>
             Effect.catchIf(isNotFound, () => Effect.succeed(undefined)),
           );
         }),
-        reconcile: Effect.fnUntraced(function* ({ news, output, session }) {
+        reconcile: providerCallback("Scaleway.Domain.reconcile", Effect.fnUntraced(function* ({ news, output, session }) {
           if (output?.domainId) return output;
           const resolvedContainerId = yield* containerId(news.container);
           const input = {
@@ -275,10 +277,12 @@ export const DomainProvider = () =>
           const target = yield* containerEndpoint(news.container);
           const createReadyDomain = (
             retriesRemaining = maxDomainDeployRetries,
-          ): Effect.Effect<Domain["Attributes"], unknown> =>
+          ): Effect.Effect<Domain["Attributes"], ProviderError> =>
             Effect.gen(function* () {
               if (news.waitForCname)
-                yield* waitForPublicCnameIfAvailable(news.hostname, target, session);
+                yield* waitForPublicCnameIfAvailable(news.hostname, target, session).pipe(
+                  Effect.mapError((cause) => normalizeProviderError(cause, "Scaleway.Domain.reconcile")),
+                );
               const created = yield* retryTransient(
                 clients.containers.createDomain(input),
                 session,
@@ -289,8 +293,9 @@ export const DomainProvider = () =>
                   Effect.gen(function* () {
                     if (retriesRemaining <= 0) {
                       return yield* Effect.fail(
-                        new Error(
-                          `Scaleway domain ${created.id} kept failing deployment after retries`,
+                        normalizeProviderError(
+                          new Error(`Scaleway domain ${created.id} kept failing deployment after retries`),
+                          "Scaleway.Domain.reconcile",
                         ),
                       );
                     }
@@ -302,7 +307,9 @@ export const DomainProvider = () =>
                       .pipe(Effect.catchIf(isNotFound, () => Effect.void));
                     yield* waitForDeleted(created.id, session);
                     if (news.waitForCname)
-                      yield* waitForPublicCnameIfAvailable(news.hostname, target, session);
+                      yield* waitForPublicCnameIfAvailable(news.hostname, target, session).pipe(
+                        Effect.mapError((cause) => normalizeProviderError(cause, "Scaleway.Domain.reconcile")),
+                      );
                     return yield* createReadyDomain(retriesRemaining - 1);
                   }),
                 ),
@@ -310,7 +317,7 @@ export const DomainProvider = () =>
             });
           const recoverExistingDomain = (
             retriesRemaining = maxDomainDeployRetries,
-          ): Effect.Effect<Domain["Attributes"], unknown> =>
+          ): Effect.Effect<Domain["Attributes"], ProviderError> =>
             Effect.gen(function* () {
               const existingDomains = yield* domainsForHostname(news.hostname);
               const conflict = existingDomains.find(
@@ -318,8 +325,9 @@ export const DomainProvider = () =>
               );
               if (conflict) {
                 return yield* Effect.fail(
-                  new Error(
-                    `Scaleway domain ${news.hostname} already exists for container ${conflict.container_id}`,
+                  normalizeProviderError(
+                    new Error(`Scaleway domain ${news.hostname} already exists for container ${conflict.container_id}`),
+                    "Scaleway.Domain.reconcile",
                   ),
                 );
               }
@@ -332,8 +340,9 @@ export const DomainProvider = () =>
               if (status === "error" && isRetriableDomainDeployError(existing.error_message)) {
                 if (retriesRemaining <= 0)
                   return yield* Effect.fail(
-                    new Error(
-                      `Scaleway domain ${existing.id} kept failing deployment after retries`,
+                    normalizeProviderError(
+                      new Error(`Scaleway domain ${existing.id} kept failing deployment after retries`),
+                      "Scaleway.Domain.reconcile",
                     ),
                   );
                 yield* session.note(
@@ -344,7 +353,9 @@ export const DomainProvider = () =>
                   .pipe(Effect.catchIf(isNotFound, () => Effect.void));
                 yield* waitForDeleted(existing.id, session);
                 if (news.waitForCname)
-                  yield* waitForPublicCnameIfAvailable(news.hostname, target, session);
+                  yield* waitForPublicCnameIfAvailable(news.hostname, target, session).pipe(
+                    Effect.mapError((cause) => normalizeProviderError(cause, "Scaleway.Domain.reconcile")),
+                  );
                 return yield* createReadyDomain(retriesRemaining - 1);
               }
               return yield* waitForReady(existing.id, session);
@@ -360,7 +371,7 @@ export const DomainProvider = () =>
               }),
             ),
           );
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* clients.containers
             .deleteDomain(output.domainId)

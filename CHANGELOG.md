@@ -4,6 +4,12 @@ All notable changes to `@bjorntech/alchemy-scaleway` are documented here. The pa
 
 ## Unreleased
 
+### Changed
+
+- Updated the compatibility target to Alchemy `2.0.0-beta.88`, Effect `4.2.0`,
+  synchronized `@effect/platform-*` packages, and the `~4.2.0` Effect peer
+  range.
+
 ### Added
 
 - Non-interactive profile configuration: `alchemy profile edit --add Scaleway

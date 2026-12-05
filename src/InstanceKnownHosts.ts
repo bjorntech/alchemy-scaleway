@@ -8,7 +8,7 @@ import * as Schedule from "effect/Schedule";
 import { createHash } from "node:crypto";
 import ssh2, { type ServerHostKeyAlgorithm } from "ssh2";
 import { makeScalewayClients, type ScalewayClientsShape } from "./Clients.ts";
-import { isNotFound } from "./Errors.ts";
+import { isNotFound, providerCallback } from "./Errors.ts";
 import { parentReadiness, resolveRef } from "./Internal.ts";
 import type { Instance } from "./Instance.ts";
 import type { Providers } from "./Providers.ts";
@@ -422,7 +422,7 @@ export const InstanceKnownHostsProvider = () =>
           }
           return { action: "noop" } as const;
         }),
-        read: Effect.fnUntraced(function* ({ output }) {
+        read: providerCallback("Scaleway.InstanceKnownHosts.read", Effect.fnUntraced(function* ({ output }) {
           if (!output?.serverId || !output.zone || !output.addresses?.length) return undefined;
           return yield* verifyKnownHostsOnce({
             serverId: output.serverId,
@@ -432,10 +432,10 @@ export const InstanceKnownHostsProvider = () =>
           }, clients).pipe(
             Effect.catchIf((error) => error instanceof InstanceKnownHostsPending || isRetryableScanError(error), () => Effect.succeed(undefined)),
           );
-        }),
-        reconcile: Effect.fnUntraced(function* ({ news, session }) {
+        })),
+        reconcile: providerCallback("Scaleway.InstanceKnownHosts.reconcile", Effect.fnUntraced(function* ({ news, session }) {
           return yield* reconcile(news, session);
-        }),
+        })),
         delete: Effect.fnUntraced(function* ({ output, session }) {
           yield* session.note(`Retained verified SSH known hosts for ${output.serverId}`);
         }),
