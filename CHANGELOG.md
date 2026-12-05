@@ -10,6 +10,13 @@ All notable changes to `@bjorntech/alchemy-scaleway` are documented here. The pa
   --method stored --set secretKey=env:SCW_SECRET_KEY ...` (and `--method env`),
   with field validation before anything is written.
 
+### Changed
+
+- The package now ships compiled JavaScript and declarations in `dist/`
+  (built on `prepack`), with a `bun` export condition for the raw sources.
+  Node consumers can import it, and consumers with stricter compiler options
+  no longer typecheck the package's sources.
+
 ### Fixed
 
 - Loading a stack's providers for a profile without Scaleway credentials no
@@ -20,6 +27,9 @@ All notable changes to `@bjorntech/alchemy-scaleway` are documented here. The pa
   (credentials, clients, auth provider, profile and credential stores), so
   `state: Scaleway.state()` works as documented, and it resolves credentials
   on first use instead of while the stack loads.
+- `InstanceKnownHosts` imports `ssh2` through its default export so the
+  package loads under Node's ESM loader, which cannot name `utils` or `Client`
+  from the CommonJS module.
 
 ## [0.8.1-beta.85] - 2026-11-07
 
