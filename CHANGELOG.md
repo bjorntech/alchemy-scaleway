@@ -4,6 +4,12 @@ All notable changes to `@bjorntech/alchemy-scaleway` are documented here. The pa
 
 ## Unreleased
 
+### Added
+
+- Non-interactive profile configuration: `alchemy profile edit --add Scaleway
+  --method stored --set secretKey=env:SCW_SECRET_KEY ...` (and `--method env`),
+  with field validation before anything is written.
+
 ### Changed
 
 - The package now ships compiled JavaScript and declarations in `dist/`
@@ -13,9 +19,34 @@ All notable changes to `@bjorntech/alchemy-scaleway` are documented here. The pa
 
 ### Fixed
 
+- Loading a stack's providers for a profile without Scaleway credentials no
+  longer fails with `Could not load auth providers`. Credential resolution now
+  surfaces Alchemy's `MissingProviderConfig` unwrapped, so `alchemy profile
+  edit --add Scaleway` works for a fresh profile.
+- `Scaleway.state()` now provides its own Scaleway API foundation
+  (credentials, clients, auth provider, profile and credential stores), so
+  `state: Scaleway.state()` works as documented, and it resolves credentials
+  on first use instead of while the stack loads.
 - `InstanceKnownHosts` imports `ssh2` through its default export so the
-  package loads under Node's ESM loader, which cannot name `utils` or
-  `Client` from the CommonJS module.
+  package loads under Node's ESM loader, which cannot name `utils` or `Client`
+  from the CommonJS module.
+
+## [0.8.1-beta.85] - 2026-11-07
+
+### Changed
+
+- Updated the compatibility target to Alchemy `2.0.0-beta.85`, Effect `4.1.2`,
+  synchronized `@effect/platform-*` packages, and the `^4.1.0` Effect peer
+  range.
+- Added the serializable `Scaleway.DNS.Adapter({ zone?, project? })` for
+  shared Alchemy DNS integrations. The adapter supports hostname CNAMEs,
+  address A/AAAA records, bindable alias sets, and shared records; it rejects
+  apex CNAMEs and Route 53 alias targets and does not perform unsafe cold
+  takeover.
+- Shared adapter record lists now resolve deferred Inputs, persist and reconcile
+  every zone/name/type group, reject unsafe authority changes, and fail closed
+  after interrupted multi-group writes because Scaleway exposes no ownership
+  marker for distinguishing partial writes from unrelated record sets.
 
 ## [0.8.0-beta.80] - 2026-10-03
 
